@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bütçem - Gider & Birikim Hesaplayıcı</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            900: '#0f172a',
+                            950: '#090d16',
+                        },
+                        emerald: {
+                            450: '#10b981',
+                        }
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.35s ease-out forwards',
+                        'slide-up': 'slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { opacity: '0', transform: 'translateY(16px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        .light ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+        }
+
+        /* Custom Range Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 8px;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #10b981;
+            cursor: pointer;
+            border: 3px solid #ffffff;
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.5);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #10b981;
+            cursor: pointer;
+            border: 3px solid #ffffff;
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.5);
+        }
+
+        /* Hide number input arrows */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-300 selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Background decorative glow -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+        <div class="absolute -top-40 -right-40 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl"></div>
+        <div class="absolute -bottom-40 -left-40 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl"></div>
+    </div>
+
+    <!-- Custom Toast / Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-800 dark:bg-slate-800 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-3 text-sm font-medium">
+            <i id="toast-icon" data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400"></i>
+            <span id="toast-message">İşlem başarılı</span>
+        </div>
+    </div>
+
+    <!-- Custom Confirmation Modal -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl animate-slide-up">
+            <div class="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mb-4">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 id="modal-title" class="text-lg font-bold mb-2">Verileri Sıfırla</h3>
+            <p id="modal-desc" class="text-sm text-slate-500 dark:text-slate-400 mb-6">Tüm gelir ve gider verileriniz sıfırlanacak ve başlangıç ekranına döneceksiniz. Emin misiniz?</p>
+            <div class="flex items-center gap-3">
+                <button onclick="closeConfirmModal()" class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 font-medium text-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    Vazgeç
+                </button>
+                <button id="modal-confirm-btn" class="flex-1 px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-medium text-sm shadow-lg shadow-rose-500/20 transition-colors">
+                    Evet, Sıfırla
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Header -->
+    <header class="relative z-20 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md sticky top-0">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-2.5 cursor-pointer" onclick="goHomeOrDashboard()">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-white shadow-lg shadow-emerald-500/25">
+                    <i data-lucide="wallet" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <span class="font-extrabold text-lg tracking-tight bg-gradient-to-r from-emerald-600 to-teal-500 dark:from-emerald-400 dark:to-teal-300 bg-clip-text text-transparent">Bütçem</span>
+                    <span class="hidden sm:inline-block text-xs text-slate-400 dark:text-slate-500 font-medium ml-1.5">| Cebimde Ne Kaldı?</span>
+                </div>
+            </div>
+
+            <!-- Right Actions -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Month Selector Pill (visible when logged in) -->
+                <div id="header-month-wrapper" class="hidden items-center bg-slate-100 dark:bg-slate-800/80 px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700/80">
+                    <i data-lucide="calendar" class="w-3.5 h-3.5 text-emerald-500 mr-1.5 shrink-0"></i>
+                    <input type="month" id="active-month-input" onchange="onActiveMonthChange(this.value)" class="bg-transparent text-xs font-bold outline-none cursor-pointer w-[112px] sm:w-auto">
+                </div>
+
+                <!-- User Pill (shown when logged in) -->
+                <div id="user-badge" class="hidden items-center gap-2 bg-slate-100 dark:bg-slate-800/80 px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700/80">
+                    <div class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-bold" id="user-initials">M</div>
+                    <span id="user-name-display" class="text-xs font-semibold max-w-[100px] truncate">Misafir</span>
+                    <button onclick="logout()" title="Çıkış Yap" class="ml-1 text-slate-400 hover:text-rose-500 transition-colors">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+
+                <!-- Theme Toggle -->
+                <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors border border-slate-200 dark:border-slate-700/80" title="Tema Değiştir">
+                    <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+                    <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-indigo-500"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="relative z-10 flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10">
+
+        <!-- ======================== -->
+        <!-- STEP 0: AUTH SCREEN      -->
+        <!-- ======================== -->
+        <section id="view-auth" class="max-w-md mx-auto animate-slide-up">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-semibold mb-4 border border-emerald-500/20">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    Akıllı Kişisel Finans Asistanı
+                </div>
+                <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight mb-3">
+                    Ay sonunda cebinde <span class="text-emerald-500">ne kalacak?</span>
+                </h1>
+                <p class="text-sm sm:text-base text-slate-500 dark:text-slate-400">
+                    Maaşını, faturalarını ve aboneliklerini saniyeler içinde gir; birikim potansiyelini hemen gör.
+                </p>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl shadow-slate-200/50 dark:shadow-black/40">
+                <!-- Tabs -->
+                <div class="flex p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl mb-6">
+                    <button id="tab-login" onclick="switchAuthTab('login')" class="flex-1 py-2.5 text-sm font-semibold rounded-xl bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white transition-all">
+                        Giriş Yap
+                    </button>
+                    <button id="tab-register" onclick="switchAuthTab('register')" class="flex-1 py-2.5 text-sm font-semibold rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">
+                        Kayıt Ol
+                    </button>
+                </div>
+
+                <!-- Form -->
+                <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+                    <div id="field-fullname" class="hidden">
+                        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Ad Soyad</label>
+                        <div class="relative">
+                            <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="auth-name" placeholder="Örn: Ahmet Yılmaz" class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none text-sm transition-all">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">E-posta Adresi</label>
+                        <div class="relative">
+                            <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="email" id="auth-email" required placeholder="ornek@mail.com" class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none text-sm transition-all">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Şifre</label>
+                        <div class="relative">
+                            <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="password" id="auth-password" required placeholder="••••••••" class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none text-sm transition-all">
+                        </div>
+                    </div>
+
+                    <button type="submit" id="auth-submit-btn" class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 mt-2">
+                        <span>Giriş Yap</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </form>
+
+                <!-- Divider -->
+                <div class="relative my-6">
+                    <div class="absolute inset-0 flex items-center">
+                        <div class="w-full border-t border-slate-200 dark:border-slate-800"></div>
+                    </div>
+                    <div class="relative flex justify-center text-xs">
+                        <span class="px-3 bg-white dark:bg-slate-900 text-slate-400">veya</span>
+                    </div>
+                </div>
+
+                <!-- Guest Continue -->
+                <button onclick="loginAsGuest()" class="w-full py-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold text-sm transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
+                    <span>Misafir Olarak Hızlı Devam Et</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ======================== -->
+        <!-- MAIN NAVIGATION TABS     -->
+        <!-- ======================== -->
+        <div id="app-nav-tabs" class="hidden max-w-3xl mx-auto mb-6">
+            <div class="flex p-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm gap-1">
+                <button id="nav-tab-wizard" onclick="goToStep(1)" class="flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="edit-3" class="w-4 h-4"></i>
+                    <span>Bütçe Girişi</span>
+                </button>
+                <button id="nav-tab-dashboard" onclick="goToDashboard()" class="flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="pie-chart" class="w-4 h-4"></i>
+                    <span>Aylık Özet</span>
+                </button>
+                <button id="nav-tab-history" onclick="goToHistory()" class="flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                    <span>Geçmiş & Karşılaştır</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ======================== -->
+        <!-- WIZARD PROGRESS BAR      -->
+        <!-- ======================== -->
+        <div id="wizard-progress" class="hidden max-w-3xl mx-auto mb-8">
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400 mb-3 px-1">
+                <span id="step-indicator-text">Adım 1 / 4: Maaş ve Gelirler</span>
+                <span id="step-percentage" class="text-emerald-500 font-bold">25%</span>
+            </div>
+            <div class="h-2 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div id="progress-bar-fill" class="h-full bg-gradient-to-r from-emerald-400 to-teal-500 rounded-full transition-all duration-500" style="width: 25%"></div>
+            </div>
+            <div class="flex justify-between mt-3">
+                <button onclick="goToStep(1)" class="step-dot text-[11px] font-medium flex items-center gap-1.5 text-emerald-500" data-step="1">
+                    <span class="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[10px] font-bold">1</span>
+                    <span class="hidden sm:inline">Gelirler</span>
+                </button>
+                <button onclick="goToStep(2)" class="step-dot text-[11px] font-medium flex items-center gap-1.5 text-slate-400" data-step="2">
+                    <span class="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-[10px] font-bold">2</span>
+                    <span class="hidden sm:inline">Sabit Giderler</span>
+                </button>
+                <button onclick="goToStep(3)" class="step-dot text-[11px] font-medium flex items-center gap-1.5 text-slate-400" data-step="3">
+                    <span class="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-[10px] font-bold">3</span>
+                    <span class="hidden sm:inline">Abonelikler</span>
+                </button>
+                <button onclick="goToStep(4)" class="step-dot text-[11px] font-medium flex items-center gap-1.5 text-slate-400" data-step="4">
+                    <span class="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-[10px] font-bold">4</span>
+                    <span class="hidden sm:inline">Değişken</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ======================== -->
+        <!-- STEP 1: INCOME           -->
+        <!-- ======================== -->
+        <section id="view-step-1" class="hidden max-w-3xl mx-auto animate-slide-up">
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl shadow-slate-200/40 dark:shadow-black/30">
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+                        <i data-lucide="banknote" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-bold">Maaş ve Gelirlerin</h2>
+                        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Eline geçen net aylık geliri girerek başla.</p>
+                    </div>
+                </div>
+
+                <div class="mt-6 space-y-5">
+                    <!-- Main Salary Input -->
+                    <div class="p-5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50">
+                        <label class="block text-sm font-semibold text-emerald-800 dark:text-emerald-300 mb-2">Aylık Net Maaş</label>
+                        <div class="relative">
+                            <input type="number" id="input-salary" oninput="updateSalary(this.value)" placeholder="Örn: 45000" min="0" class="w-full pr-12 pl-4 py-4 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700/70 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/20 outline-none text-2xl font-extrabold text-slate-900 dark:text-white transition-all">
+                            <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xl font-bold text-emerald-500">₺</span>
+                        </div>
+                    </div>
+
+                    <!-- Extra Incomes List -->
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-sm font-bold text-slate-700 dark:text-slate-300">Ek Gelirler (İsteğe Bağlı)</h3>
+                            <button onclick="addExtraIncome()" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                Ek Gelir Ekle
+                            </button>
+                        </div>
+                        <div id="extra-incomes-list" class="space-y-2.5">
+                            <!-- Dynamically rendered -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Summary Footer inside Step -->
+                <div class="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="text-center sm:text-left">
+                        <span class="text-xs text-slate-500 dark:text-slate-400 block">Toplam Aylık Gelir</span>
+                        <span id="step1-total-income" class="text-2xl font-extrabold text-emerald-500">0 ₺</span>
+                    </div>
+                    <button onclick="goToStep(2)" class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center gap-2">
+                        <span>Devam Et</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================== -->
+        <!-- STEP 2: FIXED EXPENSES   -->
+        <!-- ======================== -->
+        <section id="view-step-2" class="hidden max-w-3xl mx-auto animate-slide-up">
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl shadow-slate-200/40 dark:shadow-black/30">
+                <div class="flex items-center justify-between gap-3 mb-6">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
+                            <i data-lucide="home" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xl sm:text-2xl font-bold">Sabit Giderler</h2>
+                            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Her ay düzenli ödediğin kira, fatura ve aidatlar.</p>
+                        </div>
+                    </div>
+                    <button onclick="addCustomExpense('fixed')" class="shrink-0 text-xs font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1.5">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Yeni Sabit Gider Ekle</span>
+                        <span class="sm:hidden">Ekle</span>
+                    </button>
+                </div>
+
+                <!-- Grid of Fixed Expenses -->
+                <div id="fixed-expenses-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <!-- Dynamically rendered -->
+                </div>
+
+                <!-- Navigation Footer -->
+                <div class="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-start">
+                        <button onclick="goToStep(1)" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-sm transition-colors flex items-center gap-1.5">
+                            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                            Geri
+                        </button>
+                        <div class="text-right sm:text-left">
+                            <span class="text-xs text-slate-500 dark:text-slate-400 block">Sabit Gider Toplamı</span>
+                            <span id="step2-total-fixed" class="text-xl font-extrabold text-indigo-500">0 ₺</span>
+                        </div>
+                    </div>
+                    <button onclick="goToStep(3)" class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center gap-2">
+                        <span>Devam Et</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================== -->
+        <!-- STEP 3: SUBSCRIPTIONS    -->
+        <!-- ======================== -->
+        <section id="view-step-3" class="hidden max-w-3xl mx-auto animate-slide-up">
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl shadow-slate-200/40 dark:shadow-black/30">
+                <div class="flex items-center justify-between gap-3 mb-6">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-2xl bg-purple-500/10 text-purple-500 flex items-center justify-center">
+                            <i data-lucide="tv" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xl sm:text-2xl font-bold">Abonelikler</h2>
+                            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Kullandığın platformları aktif edip aylık tutarını yaz.</p>
+                        </div>
+                    </div>
+                    <button onclick="addCustomExpense('subscriptions')" class="shrink-0 text-xs font-semibold bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500/20 px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1.5">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Diğer Abonelik Ekle</span>
+                        <span class="sm:hidden">Ekle</span>
+                    </button>
+                </div>
+
+                <!-- Grid of Subscriptions -->
+                <div id="subscriptions-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <!-- Dynamically rendered -->
+                </div>
+
+                <!-- Navigation Footer -->
+                <div class="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-start">
+                        <button onclick="goToStep(2)" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-sm transition-colors flex items-center gap-1.5">
+                            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                            Geri
+                        </button>
+                        <div class="text-right sm:text-left">
+                            <span class="text-xs text-slate-500 dark:text-slate-400 block">Abonelik Toplamı</span>
+                            <span id="step3-total-subs" class="text-xl font-extrabold text-purple-500">0 ₺</span>
+                        </div>
+                    </div>
+                    <button onclick="goToStep(4)" class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center gap-2">
+                        <span>Devam Et</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================== -->
+        <!-- STEP 4: VARIABLE         -->
+        <!-- ======================== -->
+        <section id="view-step-4" class="hidden max-w-3xl mx-auto animate-slide-up">
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl shadow-slate-200/40 dark:shadow-black/30">
+                <div class="flex items-center justify-between gap-3 mb-6">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
+                            <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xl sm:text-2xl font-bold">Değişken / Günlük Giderler</h2>
+                            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Market, ulaşım ve keyfi harcamaların için aylık tahminin.</p>
+                        </div>
+                    </div>
+                    <button onclick="addCustomExpense('variable')" class="shrink-0 text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1.5">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Yeni Gider Ekle</span>
+                        <span class="sm:hidden">Ekle</span>
+                    </button>
+                </div>
+
+                <!-- Grid of Variable Expenses -->
+                <div id="variable-expenses-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <!-- Dynamically rendered -->
+                </div>
+
+                <!-- Navigation Footer -->
+                <div class="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-start">
+                        <button onclick="goToStep(3)" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-sm transition-colors flex items-center gap-1.5">
+                            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                            Geri
+                        </button>
+                        <div class="text-right sm:text-left">
+                            <span class="text-xs text-slate-500 dark:text-slate-400 block">Değişken Gider Toplamı</span>
+                            <span id="step4-total-var" class="text-xl font-extrabold text-amber-500">0 ₺</span>
+                        </div>
+                    </div>
+                    <button onclick="goToDashboard()" class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-emerald-500/30 transition-all flex items-center justify-center gap-2">
+                        <i data-lucide="pie-chart" class="w-4 h-4"></i>
+                        <span>Özeti & Birikimi Gör</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================== -->
+        <!-- STEP 5: DASHBOARD        -->
+        <!-- ======================== -->
+        <section id="view-dashboard" class="hidden space-y-6 animate-slide-up">
+            <!-- Header Bar -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2 mb-1">
+                        <span id="dash-active-month-badge" class="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold">2026-12</span>
+                        <span id="cloud-sync-badge" class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400">
+                            <i data-lucide="cloud-check" class="w-3.5 h-3.5 text-emerald-500"></i>
+                            Bulutta Kayıtlı
+                        </span>
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Finansal Özetin</h2>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Aylık bütçe dağılımın ve birikim projeksiyonun hazır.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button onclick="saveCurrentMonthToCloud(true)" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold shadow-lg shadow-emerald-500/20 transition-colors flex items-center gap-2">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        <span>Bu Ayı Kaydet</span>
+                    </button>
+                    <button onclick="goToStep(1)" class="px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold transition-colors flex items-center gap-2">
+                        <i data-lucide="pencil" class="w-4 h-4 text-emerald-500"></i>
+                        <span>Düzenle</span>
+                    </button>
+                    <button onclick="confirmReset()" class="px-4 py-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 text-sm font-semibold transition-colors flex items-center gap-2">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        <span>Sıfırla</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3 Summary KPI Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Total Income -->
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Toplam Gelir</span>
+                        <div class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+                            <i data-lucide="trending-up" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div id="dash-total-income" class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">0 ₺</div>
+                    <p class="text-xs text-slate-400 mt-1.5">Maaş ve tüm ek gelirler</p>
+                </div>
+
+                <!-- Total Expense -->
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Toplam Gider</span>
+                        <div class="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center">
+                            <i data-lucide="trending-down" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div id="dash-total-expense" class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">0 ₺</div>
+                    <p id="dash-expense-ratio" class="text-xs text-rose-500 font-medium mt-1.5">Gelirin %0'i</p>
+                </div>
+
+                <!-- Net Remaining -->
+                <div id="dash-net-card" class="bg-gradient-to-br from-emerald-500 to-teal-600 rounded-3xl p-6 shadow-lg shadow-emerald-500/25 text-white">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-100">Net Kalan Para</span>
+                        <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
+                            <i id="dash-net-icon" data-lucide="piggy-bank" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div id="dash-net-remaining" class="text-3xl sm:text-4xl font-extrabold">0 ₺</div>
+                    <p id="dash-net-subtitle" class="text-xs text-emerald-100 font-medium mt-1.5">Ay sonu elinde kalan tutar</p>
+                </div>
+            </div>
+
+            <!-- Interactive Savings Planner -->
+            <div id="savings-planner-card" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+                    <div>
+                        <h3 class="text-lg font-bold flex items-center gap-2">
+                            <i data-lucide="sparkles" class="w-5 h-5 text-emerald-500"></i>
+                            Birikim Planlayıcı
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Kalan paranın yüzde kaçını kenara ayırmak istiyorsun?</p>
+                    </div>
+                    <div class="inline-flex items-center gap-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-4 py-1.5 rounded-full font-extrabold text-lg">
+                        %<span id="savings-percent-label">50</span>
+                    </div>
+                </div>
+
+                <!-- Slider -->
+                <div class="mb-8">
+                    <input type="range" id="savings-slider" min="0" max="100" step="5" value="50" oninput="updateSavingsPlanner(this.value)" class="w-full bg-slate-200 dark:bg-slate-800">
+                    <div class="flex justify-between text-[11px] font-semibold text-slate-400 mt-2">
+                        <span>%0 (Hepsini Harca)</span>
+                        <span>%50</span>
+                        <span>%100 (Tamamını Biriktir)</span>
+                    </div>
+                </div>
+
+                <!-- Projection Grid -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/40">
+                        <span class="text-xs font-medium text-emerald-700 dark:text-emerald-400 block mb-1">Aylık Birikim</span>
+                        <span id="plan-monthly-save" class="text-xl font-extrabold text-emerald-600 dark:text-emerald-300">0 ₺</span>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60">
+                        <span class="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-1">Serbest Harcanabilir</span>
+                        <span id="plan-monthly-free" class="text-xl font-extrabold text-slate-800 dark:text-white">0 ₺</span>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/40">
+                        <span class="text-xs font-medium text-indigo-700 dark:text-indigo-400 block mb-1">6 Aylık Birikim</span>
+                        <span id="plan-6month-save" class="text-xl font-extrabold text-indigo-600 dark:text-indigo-300">0 ₺</span>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-purple-50 dark:bg-purple-950/30 border border-purple-200/70 dark:border-purple-800/40">
+                        <span class="text-xs font-medium text-purple-700 dark:text-purple-400 block mb-1">1 Yıllık Birikim</span>
+                        <span id="plan-1year-save" class="text-xl font-extrabold text-purple-600 dark:text-purple-300">0 ₺</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chart & Breakdown -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Doughnut Chart -->
+                <div class="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex flex-col items-center justify-center">
+                    <h3 class="text-base font-bold self-start mb-4">Bütçe Dağılım Grafiği</h3>
+                    <div class="relative w-full max-w-[260px] aspect-square flex items-center justify-center">
+                        <canvas id="budgetChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Detailed Breakdown -->
+                <div class="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+                    <h3 class="text-base font-bold mb-4">Kategori Bazlı Detaylar</h3>
+                    <div id="breakdown-list" class="space-y-4">
+                        <!-- Dynamically rendered -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================== -->
+        <!-- VIEW: HISTORY & COMPARE  -->
+        <!-- ======================== -->
+        <section id="view-history" class="hidden space-y-6 animate-slide-up">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Aylık Geçmiş & Karşılaştırma</h2>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Kayıtlı aylarını seç, önceki ayla gelir-gider değişimini gör.</p>
+                </div>
+                <div class="flex items-center gap-2 bg-white dark:bg-slate-900 p-2 rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <label for="compare-month-select" class="text-xs font-semibold text-slate-500 pl-2">Karşılaştırılan Ay:</label>
+                    <select id="compare-month-select" onchange="renderHistoryAndComparison(this.value)" class="bg-slate-100 dark:bg-slate-800 text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl outline-none cursor-pointer">
+                        <!-- Populated dynamically -->
+                    </select>
+                </div>
+            </div>
+
+            <!-- Empty state if fewer than 2 months -->
+            <div id="history-info-banner" class="hidden p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs sm:text-sm flex items-center gap-3">
+                <i data-lucide="info" class="w-5 h-5 shrink-0"></i>
+                <span>Karşılaştırma yapabilmek için en az 2 farklı ayı kaydetmelisin. Üstteki tarih seçiciden başka bir ay seçip bütçeni kaydedebilirsin.</span>
+            </div>
+
+            <!-- Percentage Difference Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5" id="comparison-cards">
+                <!-- Populated dynamically -->
+            </div>
+
+            <!-- Bar Chart Comparison -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-base font-bold">Ay Bazlı Karşılaştırma Grafiği</h3>
+                    <span id="comparison-subtitle" class="text-xs font-semibold text-slate-400"></span>
+                </div>
+                <div class="relative w-full h-72 sm:h-80">
+                    <canvas id="comparisonChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Saved Months List -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+                <h3 class="text-base font-bold mb-4">Kayıtlı Aylar Listesi</h3>
+                <div id="saved-months-list" class="space-y-3">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="relative z-10 text-center py-6 text-xs text-slate-400 dark:text-slate-600 border-t border-slate-200/50 dark:border-slate-800/50 mt-10">
+        Bütçem © 2026 — Tüm verileriniz bulutta güvenle saklanır.
+    </footer>
+
+    <!-- Application Logic with Firebase Auth & Firestore -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getAuth,
+            signInAnonymously,
+            signInWithCustomToken,
+            createUserWithEmailAndPassword,
+            signInWithEmailAndPassword,
+            updateProfile,
+            signOut,
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            doc,
+            setDoc,
+            deleteDoc,
+            collection,
+            onSnapshot
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Firebase Setup ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'butcem-default-app';
+        const firebaseConfig = typeof __firebase_config !== 'undefined'
+            ? JSON.parse(__firebase_config)
+            : { apiKey: "", authDomain: "", projectId: "" };
+
+        let app, auth, db;
+        let isFirebaseReady = false;
+
+        try {
+            if (firebaseConfig && firebaseConfig.apiKey) {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                isFirebaseReady = true;
+            }
+        } catch (err) {
+            console.warn("Firebase başlatılamadı, çevrimdışı modda devam ediliyor:", err);
+        }
+
+        // --- Default Data Templates ---
+        const getCurrentMonthKey = () => {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            return `${y}-${m}`;
+        };
+
+        const formatMonthLabel = (monthKey) => {
+            if (!monthKey || !monthKey.includes('-')) return monthKey;
+            const [y, m] = monthKey.split('-');
+            const months = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+            return `${months[parseInt(m, 10) - 1] || m} ${y}`;
+        };
+
+        const DEFAULT_DATA = () => ({
+            salary: 45000,
+            extraIncomes: [
+                { id: 'ext-1', name: 'Ek Gelir / Prim', amount: 0 }
+            ],
+            fixed: [
+                { id: 'fix-rent', name: 'Ev Kirası', icon: 'home', amount: 15000 },
+                { id: 'fix-elec', name: 'Elektrik', icon: 'zap', amount: 750 },
+                { id: 'fix-water', name: 'Su', icon: 'droplets', amount: 300 },
+                { id: 'fix-gas', name: 'Doğalgaz', icon: 'flame', amount: 900 },
+                { id: 'fix-net', name: 'İnternet', icon: 'wifi', amount: 450 },
+                { id: 'fix-phone', name: 'Telefon Faturası', icon: 'smartphone', amount: 400 },
+                { id: 'fix-dues', name: 'Apartman Aidatı', icon: 'building', amount: 600 },
+            ],
+            subscriptions: [
+                { id: 'sub-netflix', name: 'Netflix', icon: 'tv', color: 'text-red-500 bg-red-500/10', active: true, amount: 230 },
+                { id: 'sub-spotify', name: 'Spotify', icon: 'music', color: 'text-emerald-500 bg-emerald-500/10', active: true, amount: 60 },
+                { id: 'sub-yt', name: 'YouTube Premium', icon: 'play-circle', color: 'text-rose-500 bg-rose-500/10', active: true, amount: 80 },
+                { id: 'sub-amazon', name: 'Amazon Prime', icon: 'package', color: 'text-sky-500 bg-sky-500/10', active: false, amount: 39 },
+                { id: 'sub-disney', name: 'Disney+', icon: 'sparkles', color: 'text-indigo-500 bg-indigo-500/10', active: false, amount: 135 },
+                { id: 'sub-cloud', name: 'iCloud / Google One', icon: 'cloud', color: 'text-blue-500 bg-blue-500/10', active: true, amount: 50 },
+                { id: 'sub-gym', name: 'Spor Salonu', icon: 'dumbbell', color: 'text-amber-500 bg-amber-500/10', active: false, amount: 1200 },
+            ],
+            variable: [
+                { id: 'var-market', name: 'Market / Mutfak', icon: 'shopping-basket', amount: 7500 },
+                { id: 'var-trans', name: 'Ulaşım / Yakıt', icon: 'car', amount: 2500 },
+                { id: 'var-food', name: 'Yeme-İçme / Kahve', icon: 'coffee', amount: 3000 },
+                { id: 'var-cloth', name: 'Giyim / Kişisel Bakım', icon: 'shirt', amount: 1500 },
+                { id: 'var-other', name: 'Diğer Harcamalar', icon: 'more-horizontal', amount: 1000 },
+            ],
+            savingsRate: 50
+        });
+
+        // --- App State ---
+        let currentUser = null; // { uid, name, email, isGuest }
+        let authMode = 'login';
+        let activeMonth = getCurrentMonthKey(); // e.g., "2026-12"
+        let appData = DEFAULT_DATA();
+        let monthlyBudgetsMap = {}; // { "2026-12": { ...data, updatedAt } }
+        let currentStep = 0; // 0: Auth, 1..4: Wizard, 5: Dashboard, 6: History
+        let budgetChartInstance = null;
+        let comparisonChartInstance = null;
+        let unsubscribeBudgets = null;
+        let saveDebounceTimer = null;
+
+        // --- Helpers ---
+        const formatTL = (num) => {
+            const val = Number(num) || 0;
+            return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val) + ' ₺';
+        };
+
+        function showToast(msg, icon = 'check-circle-2') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            document.getElementById('toast-icon').setAttribute('data-lucide', icon);
+            lucide.createIcons();
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 2600);
+        }
+
+        function updateSyncBadge(status) {
+            const badge = document.getElementById('cloud-sync-badge');
+            if (!badge) return;
+            if (status === 'saving') {
+                badge.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 text-amber-500 animate-spin"></i> Kaydediliyor...`;
+            } else if (status === 'saved') {
+                badge.innerHTML = `<i data-lucide="cloud-check" class="w-3.5 h-3.5 text-emerald-500"></i> Bulutta Kayıtlı`;
+            } else {
+                badge.innerHTML = `<i data-lucide="hard-drive" class="w-3.5 h-3.5 text-slate-400"></i> Oturum İçi Mod`;
+            }
+            lucide.createIcons();
+        }
+
+        function calcTotalsFor(dataObj) {
+            const d = dataObj || DEFAULT_DATA();
+            const totalIncome = (Number(d.salary) || 0) + (d.extraIncomes || []).reduce((s, i) => s + (Number(i.amount) || 0), 0);
+            const totalFixed = (d.fixed || []).reduce((s, i) => s + (Number(i.amount) || 0), 0);
+            const totalSubs = (d.subscriptions || []).filter(s => s.active).reduce((s, i) => s + (Number(i.amount) || 0), 0);
+            const totalVar = (d.variable || []).reduce((s, i) => s + (Number(i.amount) || 0), 0);
+            const totalExpense = totalFixed + totalSubs + totalVar;
+            const netRemaining = totalIncome - totalExpense;
+            const savingsRate = Number(d.savingsRate ?? 50);
+            const monthlySave = netRemaining > 0 ? (netRemaining * savingsRate) / 100 : 0;
+            return { totalIncome, totalFixed, totalSubs, totalVar, totalExpense, netRemaining, monthlySave };
+        }
+
+        function calcTotals() {
+            return calcTotalsFor(appData);
+        }
+
+        // --- Firestore Persistence ---
+        function subscribeToUserBudgets(uid) {
+            if (unsubscribeBudgets) {
+                unsubscribeBudgets();
+                unsubscribeBudgets = null;
+            }
+            if (!isFirebaseReady || !uid) return;
+
+            const budgetsCol = collection(db, 'artifacts', appId, 'users', uid, 'monthlyBudgets');
+            unsubscribeBudgets = onSnapshot(
+                budgetsCol,
+                (snapshot) => {
+                    const updatedMap = {};
+                    snapshot.forEach((docSnap) => {
+                        updatedMap[docSnap.id] = docSnap.data();
+                    });
+                    monthlyBudgetsMap = updatedMap;
+
+                    if (monthlyBudgetsMap[activeMonth]) {
+                        appData = JSON.parse(JSON.stringify(monthlyBudgetsMap[activeMonth]));
+                    }
+
+                    if (currentStep >= 1 && currentStep <= 4) {
+                        if (currentStep === 1) renderStep1();
+                        if (currentStep === 2) renderStep2();
+                        if (currentStep === 3) renderStep3();
+                        if (currentStep === 4) renderStep4();
+                    } else if (currentStep === 5) {
+                        renderDashboard();
+                    } else if (currentStep === 6) {
+                        renderHistoryView();
+                    }
+                    updateSyncBadge('saved');
+                },
+                (error) => {
+                    console.error("Firestore dinleme hatası:", error);
+                    updateSyncBadge('offline');
+                }
+            );
+        }
+
+        function saveData() {
+            // Keep in-memory map updated immediately
+            const totals = calcTotals();
+            const payload = {
+                ...JSON.parse(JSON.stringify(appData)),
+                month: activeMonth,
+                totals,
+                updatedAt: new Date().toISOString()
+            };
+            monthlyBudgetsMap[activeMonth] = payload;
+
+            // Debounced Firestore write
+            if (!isFirebaseReady || !currentUser || !auth.currentUser) {
+                updateSyncBadge('offline');
+                return;
+            }
+
+            updateSyncBadge('saving');
+            clearTimeout(saveDebounceTimer);
+            saveDebounceTimer = setTimeout(() => {
+                saveCurrentMonthToCloud(false);
+            }, 600);
+        }
+
+        async function saveCurrentMonthToCloud(showMessage = true) {
+            if (!isFirebaseReady || !currentUser || !auth.currentUser) {
+                if (showMessage) showToast('Bu ay bellek içi kaydedildi.', 'check-circle-2');
+                return;
+            }
+            const uid = auth.currentUser.uid;
+            const totals = calcTotals();
+            const payload = {
+                ...JSON.parse(JSON.stringify(appData)),
+                month: activeMonth,
+                totals,
+                updatedAt: new Date().toISOString()
+            };
+            try {
+                updateSyncBadge('saving');
+                const docRef = doc(db, 'artifacts', appId, 'users', uid, 'monthlyBudgets', activeMonth);
+                await setDoc(docRef, payload);
+                monthlyBudgetsMap[activeMonth] = payload;
+                updateSyncBadge('saved');
+                if (showMessage) showToast(`${formatMonthLabel(activeMonth)} bütçesi buluta kaydedildi!`);
+            } catch (err) {
+                console.error("Kaydetme hatası:", err);
+                if (showMessage) showToast('Kayıt sırasında hata oluştu.', 'alert-circle');
+                updateSyncBadge('offline');
+            }
+        }
+
+        async function deleteSavedMonth(monthKey) {
+            delete monthlyBudgetsMap[monthKey];
+            if (isFirebaseReady && auth.currentUser) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'monthlyBudgets', monthKey);
+                    await deleteDoc(docRef);
+                } catch (err) {
+                    console.error("Silme hatası:", err);
+                }
+            }
+            showToast(`${formatMonthLabel(monthKey)} silindi.`);
+            renderHistoryView();
+        }
+
+        function onActiveMonthChange(newMonth) {
+            if (!newMonth) return;
+            activeMonth = newMonth;
+            if (monthlyBudgetsMap[activeMonth]) {
+                appData = JSON.parse(JSON.stringify(monthlyBudgetsMap[activeMonth]));
+                showToast(`${formatMonthLabel(activeMonth)} verileri yüklendi.`);
+            } else {
+                // Keep salary/fixed structure from current month for easy entry
+                appData = { ...JSON.parse(JSON.stringify(appData)), updatedAt: new Date().toISOString() };
+                showToast(`${formatMonthLabel(activeMonth)} için yeni bütçe oluşturuldu.`);
+            }
+            if (currentStep === 1) renderStep1();
+            else if (currentStep === 2) renderStep2();
+            else if (currentStep === 3) renderStep3();
+            else if (currentStep === 4) renderStep4();
+            else if (currentStep === 5) renderDashboard();
+            else if (currentStep === 6) renderHistoryView();
+        }
+
+        function loadMonthAndEdit(monthKey) {
+            activeMonth = monthKey;
+            document.getElementById('active-month-input').value = activeMonth;
+            if (monthlyBudgetsMap[monthKey]) {
+                appData = JSON.parse(JSON.stringify(monthlyBudgetsMap[monthKey]));
+            }
+            goToDashboard();
+        }
+
+        // --- Theme Toggle ---
+        function toggleTheme() {
+            const html = document.documentElement;
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                localStorage.setItem('butcem_theme', 'light');
+            } else {
+                html.classList.add('dark');
+                localStorage.setItem('butcem_theme', 'dark');
+            }
+            if (currentStep === 5) renderChart();
+            if (currentStep === 6) renderHistoryAndComparison(document.getElementById('compare-month-select').value);
+        }
+
+        function initTheme() {
+            const savedTheme = localStorage.getItem('butcem_theme');
+            if (savedTheme === 'light') {
+                document.documentElement.classList.remove('dark');
+            } else {
+                document.documentElement.classList.add('dark');
+            }
+        }
+
+        // --- Auth Functions ---
+        function switchAuthTab(mode) {
+            authMode = mode;
+            const tabLogin = document.getElementById('tab-login');
+            const tabReg = document.getElementById('tab-register');
+            const nameField = document.getElementById('field-fullname');
+            const submitBtn = document.getElementById('auth-submit-btn').querySelector('span');
+
+            if (mode === 'register') {
+                tabReg.classList.add('bg-white', 'dark:bg-slate-700', 'shadow-sm', 'text-slate-900', 'dark:text-white');
+                tabReg.classList.remove('text-slate-500', 'dark:text-slate-400');
+                tabLogin.classList.remove('bg-white', 'dark:bg-slate-700', 'shadow-sm', 'text-slate-900', 'dark:text-white');
+                tabLogin.classList.add('text-slate-500', 'dark:text-slate-400');
+                nameField.classList.remove('hidden');
+                submitBtn.textContent = 'Kayıt Ol ve Başla';
+            } else {
+                tabLogin.classList.add('bg-white', 'dark:bg-slate-700', 'shadow-sm', 'text-slate-900', 'dark:text-white');
+                tabLogin.classList.remove('text-slate-500', 'dark:text-slate-400');
+                tabReg.classList.remove('bg-white', 'dark:bg-slate-700', 'shadow-sm', 'text-slate-900', 'dark:text-white');
+                tabReg.classList.add('text-slate-500', 'dark:text-slate-400');
+                nameField.classList.add('hidden');
+                submitBtn.textContent = 'Giriş Yap';
+            }
+        }
+
+        async function handleAuthSubmit(e) {
+            e.preventDefault();
+            const email = document.getElementById('auth-email').value.trim();
+            const password = document.getElementById('auth-password').value;
+            const name = document.getElementById('auth-name').value.trim();
+
+            if (!email || !password) return;
+
+            if (isFirebaseReady) {
+                try {
+                    if (authMode === 'register') {
+                        const cred = await createUserWithEmailAndPassword(auth, email, password);
+                        const displayName = name || email.split('@')[0];
+                        await updateProfile(cred.user, { displayName });
+                        currentUser = { uid: cred.user.uid, name: displayName, email: cred.user.email, isGuest: false };
+                        showToast(`Hoş geldin, ${displayName}!`);
+                    } else {
+                        const cred = await signInWithEmailAndPassword(auth, email, password);
+                        const displayName = cred.user.displayName || email.split('@')[0];
+                        currentUser = { uid: cred.user.uid, name: displayName, email: cred.user.email, isGuest: false };
+                        showToast(`Tekrar hoş geldin, ${displayName}!`);
+                    }
+                    onLoginSuccess();
+                } catch (err) {
+                    console.error("Auth hatası:", err);
+                    let msg = 'Giriş yapılamadı. Bilgilerini kontrol et.';
+                    if (err.code === 'auth/email-already-in-use') msg = 'Bu e-posta zaten kayıtlı.';
+                    if (err.code === 'auth/weak-password') msg = 'Şifre en az 6 karakter olmalı.';
+                    if (err.code === 'auth/invalid-credential') msg = 'E-posta veya şifre hatalı.';
+                    showToast(msg, 'alert-circle');
+                }
+            } else {
+                // Fallback demo login when Firebase config is missing
+                const displayName = name || email.split('@')[0];
+                currentUser = { uid: 'demo-' + Date.now(), name: displayName, email, isGuest: false };
+                showToast(`Hoş geldin, ${displayName}!`);
+                onLoginSuccess();
+            }
+        }
+
+        async function loginAsGuest() {
+            if (isFirebaseReady) {
+                try {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = { uid: cred.user.uid, name: 'Misafir', email: 'misafir@butcem.app', isGuest: true };
+                    showToast('Misafir oturumu başlatıldı.');
+                    onLoginSuccess();
+                    return;
+                } catch (err) {
+                    console.warn("Anonim giriş başarısız, demo moda geçiliyor:", err);
+                }
+            }
+            currentUser = { uid: 'guest-local', name: 'Misafir', email: 'guest@butcem.app', isGuest: true };
+            showToast('Misafir modunda başlatıldı.');
+            onLoginSuccess();
+        }
+
+        function onLoginSuccess() {
+            document.getElementById('active-month-input').value = activeMonth;
+            document.getElementById('header-month-wrapper').classList.remove('hidden');
+            document.getElementById('header-month-wrapper').classList.add('flex');
+            document.getElementById('app-nav-tabs').classList.remove('hidden');
+            updateUserBadge();
+
+            if (isFirebaseReady && auth.currentUser) {
+                subscribeToUserBudgets(auth.currentUser.uid);
+            }
+            goToStep(1);
+        }
+
+        async function logout() {
+            if (unsubscribeBudgets) {
+                unsubscribeBudgets();
+                unsubscribeBudgets = null;
+            }
+            if (isFirebaseReady && auth.currentUser) {
+                try {
+                    await signOut(auth);
+                } catch (e) {
+                    console.error(e);
+                }
+            }
+            currentUser = null;
+            monthlyBudgetsMap = {};
+            appData = DEFAULT_DATA();
+            document.getElementById('user-badge').classList.add('hidden');
+            document.getElementById('user-badge').classList.remove('flex');
+            document.getElementById('header-month-wrapper').classList.add('hidden');
+            document.getElementById('header-month-wrapper').classList.remove('flex');
+            document.getElementById('app-nav-tabs').classList.add('hidden');
+            hideAllViews();
+            document.getElementById('wizard-progress').classList.add('hidden');
+            document.getElementById('view-auth').classList.remove('hidden');
+            currentStep = 0;
+        }
+
+        function updateUserBadge() {
+            if (!currentUser) return;
+            const badge = document.getElementById('user-badge');
+            badge.classList.remove('hidden');
+            badge.classList.add('flex');
+            document.getElementById('user-name-display').textContent = currentUser.name;
+            document.getElementById('user-initials').textContent = currentUser.name.charAt(0).toUpperCase();
+        }
+
+        function goHomeOrDashboard() {
+            if (!currentUser) return;
+            if (currentStep === 5) goToStep(1);
+            else goToDashboard();
+        }
+
+        // --- Navigation ---
+        function hideAllViews() {
+            ['view-auth', 'view-step-1', 'view-step-2', 'view-step-3', 'view-step-4', 'view-dashboard', 'view-history'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+        }
+
+        function updateActiveNavTab(activeId) {
+            ['nav-tab-wizard', 'nav-tab-dashboard', 'nav-tab-history'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (id === activeId) {
+                    el.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all bg-emerald-500 text-white shadow-md shadow-emerald-500/20';
+                } else {
+                    el.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800';
+                }
+            });
+        }
+
+        function goToStep(step) {
+            currentStep = step;
+            hideAllViews();
+            updateActiveNavTab('nav-tab-wizard');
+            const progressEl = document.getElementById('wizard-progress');
+            progressEl.classList.remove('hidden');
+
+            const titles = {
+                1: 'Adım 1 / 4: Maaş ve Gelirler',
+                2: 'Adım 2 / 4: Sabit Giderler',
+                3: 'Adım 3 / 4: Abonelikler',
+                4: 'Adım 4 / 4: Değişken Giderler'
+            };
+            document.getElementById('step-indicator-text').textContent = titles[step];
+            document.getElementById('step-percentage').textContent = (step * 25) + '%';
+            document.getElementById('progress-bar-fill').style.width = (step * 25) + '%';
+
+            // Update dots
+            document.querySelectorAll('.step-dot').forEach(dot => {
+                const s = parseInt(dot.dataset.step);
+                const circle = dot.querySelector('span:first-child');
+                if (s <= step) {
+                    dot.classList.remove('text-slate-400');
+                    dot.classList.add('text-emerald-500');
+                    circle.classList.remove('bg-slate-200', 'dark:bg-slate-800');
+                    circle.classList.add('bg-emerald-500', 'text-white');
+                } else {
+                    dot.classList.add('text-slate-400');
+                    dot.classList.remove('text-emerald-500');
+                    circle.classList.add('bg-slate-200', 'dark:bg-slate-800');
+                    circle.classList.remove('bg-emerald-500', 'text-white');
+                }
+            });
+
+            document.getElementById(`view-step-${step}`).classList.remove('hidden');
+
+            if (step === 1) renderStep1();
+            if (step === 2) renderStep2();
+            if (step === 3) renderStep3();
+            if (step === 4) renderStep4();
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function goToDashboard() {
+            currentStep = 5;
+            hideAllViews();
+            updateActiveNavTab('nav-tab-dashboard');
+            document.getElementById('wizard-progress').classList.add('hidden');
+            document.getElementById('view-dashboard').classList.remove('hidden');
+            document.getElementById('dash-active-month-badge').textContent = formatMonthLabel(activeMonth);
+            renderDashboard();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function goToHistory() {
+            currentStep = 6;
+            hideAllViews();
+            updateActiveNavTab('nav-tab-history');
+            document.getElementById('wizard-progress').classList.add('hidden');
+            document.getElementById('view-history').classList.remove('hidden');
+            renderHistoryView();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // --- History & Comparison Rendering ---
+        function renderHistoryView() {
+            const keys = Object.keys(monthlyBudgetsMap).sort(); // ascending e.g. 2026-11, 2026-12
+            const select = document.getElementById('compare-month-select');
+            const infoBanner = document.getElementById('history-info-banner');
+            const listEl = document.getElementById('saved-months-list');
+
+            select.innerHTML = '';
+            if (keys.length === 0) {
+                const opt = document.createElement('option');
+                opt.value = activeMonth;
+                opt.textContent = formatMonthLabel(activeMonth);
+                select.appendChild(opt);
+                infoBanner.classList.remove('hidden');
+                listEl.innerHTML = `<p class="text-sm text-slate-400 text-center py-6">Henüz kayıtlı bir ay bulunmuyor. Bütçeni kaydederek geçmiş oluşturabilirsin.</p>`;
+                document.getElementById('comparison-cards').innerHTML = '';
+                if (comparisonChartInstance) comparisonChartInstance.destroy();
+                return;
+            }
+
+            if (keys.length < 2) infoBanner.classList.remove('hidden');
+            else infoBanner.classList.add('hidden');
+
+            // Populate select descending (latest first)
+            [...keys].reverse().forEach(k => {
+                const opt = document.createElement('option');
+                opt.value = k;
+                opt.textContent = formatMonthLabel(k);
+                select.appendChild(opt);
+            });
+
+            const selectedKey = keys.includes(activeMonth) ? activeMonth : keys[keys.length - 1];
+            select.value = selectedKey;
+            renderHistoryAndComparison(selectedKey);
+
+            // Render saved months list
+            listEl.innerHTML = '';
+            [...keys].reverse().forEach(k => {
+                const t = calcTotalsFor(monthlyBudgetsMap[k]);
+                const row = document.createElement('div');
+                row.className = 'p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+                row.innerHTML = `
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-sm sm:text-base">${formatMonthLabel(k)}</span>
+                            ${k === activeMonth ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 font-bold">Aktif Ay</span>' : ''}
+                        </div>
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400 mt-1">
+                            <span>Gelir: <strong class="text-slate-800 dark:text-slate-200">${formatTL(t.totalIncome)}</strong></span>
+                            <span>Gider: <strong class="text-rose-500">${formatTL(t.totalExpense)}</strong></span>
+                            <span>Kalan: <strong class="${t.netRemaining >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${formatTL(t.netRemaining)}</strong></span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="loadMonthAndEdit('${k}')" class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:border-emerald-500 transition-colors">
+                            Görüntüle / Düzenle
+                        </button>
+                        <button onclick="deleteSavedMonth('${k}')" class="p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors" title="Ayı Sil">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+                listEl.appendChild(row);
+            });
+            lucide.createIcons();
+        }
+
+        function calcDiffPct(curr, prev) {
+            if (!prev || prev === 0) return curr === 0 ? 0 : 100;
+            return Math.round(((curr - prev) / Math.abs(prev)) * 100);
+        }
+
+        function renderHistoryAndComparison(selectedKey) {
+            const keys = Object.keys(monthlyBudgetsMap).sort();
+            const idx = keys.indexOf(selectedKey);
+            const prevKey = idx > 0 ? keys[idx - 1] : null;
+
+            const currData = monthlyBudgetsMap[selectedKey] || appData;
+            const prevData = prevKey ? monthlyBudgetsMap[prevKey] : null;
+
+            const curr = calcTotalsFor(currData);
+            const prev = prevData ? calcTotalsFor(prevData) : { totalIncome: 0, totalExpense: 0, netRemaining: 0, monthlySave: 0 };
+
+            const sub = document.getElementById('comparison-subtitle');
+            sub.textContent = prevKey
+                ? `${formatMonthLabel(prevKey)} vs ${formatMonthLabel(selectedKey)}`
+                : `${formatMonthLabel(selectedKey)} (Önceki ay kaydı yok)`;
+
+            // Render 4 Percentage Difference Cards
+            const cardsEl = document.getElementById('comparison-cards');
+            const metrics = [
+                { label: 'Toplam Gelir', curr: curr.totalIncome, prev: prev.totalIncome, goodIfUp: true },
+                { label: 'Toplam Gider', curr: curr.totalExpense, prev: prev.totalExpense, goodIfUp: false },
+                { label: 'Net Kalan', curr: curr.netRemaining, prev: prev.netRemaining, goodIfUp: true },
+                { label: 'Aylık Birikim', curr: curr.monthlySave, prev: prev.monthlySave, goodIfUp: true }
+            ];
+
+            cardsEl.innerHTML = '';
+            metrics.forEach(m => {
+                const diff = calcDiffPct(m.curr, m.prev);
+                const isNeutral = !prevKey || diff === 0;
+                const isGood = (diff > 0 && m.goodIfUp) || (diff < 0 && !m.goodIfUp);
+                const badgeColor = isNeutral
+                    ? 'bg-slate-200/70 dark:bg-slate-800 text-slate-500'
+                    : (isGood ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400');
+                const arrow = diff > 0 ? '↑' : (diff < 0 ? '↓' : '•');
+
+                const div = document.createElement('div');
+                div.className = 'p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm';
+                div.innerHTML = `
+                    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 block mb-1">${m.label}</span>
+                    <div class="text-lg sm:text-xl font-extrabold mb-2">${formatTL(m.curr)}</div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${badgeColor}">
+                            ${prevKey ? `${arrow} %${Math.abs(diff)}` : 'İlk Kayıt'}
+                        </span>
+                        <span class="text-[10px] text-slate-400 truncate">${prevKey ? `Önceki: ${formatTL(m.prev)}` : ''}</span>
+                    </div>
+                `;
+                cardsEl.appendChild(div);
+            });
+
+            // Render Bar Chart
+            const ctx = document.getElementById('comparisonChart').getContext('2d');
+            if (comparisonChartInstance) comparisonChartInstance.destroy();
+            const isDark = document.documentElement.classList.contains('dark');
+
+            const datasets = [];
+            if (prevKey) {
+                datasets.push({
+                    label: formatMonthLabel(prevKey),
+                    data: [prev.totalIncome, prev.totalExpense, Math.max(0, prev.netRemaining), prev.monthlySave],
+                    backgroundColor: isDark ? 'rgba(148, 163, 184, 0.45)' : 'rgba(148, 163, 184, 0.65)',
+                    borderRadius: 8
+                });
+            }
+            datasets.push({
+                label: formatMonthLabel(selectedKey),
+                data: [curr.totalIncome, curr.totalExpense, Math.max(0, curr.netRemaining), curr.monthlySave],
+                backgroundColor: ['#10b981', '#f43f5e', '#6366f1', '#a855f7'],
+                borderRadius: 8
+            });
+
+            comparisonChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Gelir', 'Gider', 'Net Kalan', 'Birikim'],
+                    datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: isDark ? '#cbd5e1' : '#334155',
+                                font: { family: 'Inter', size: 12, weight: '600' }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: isDark ? '#1e293b' : '#0f172a',
+                            callbacks: {
+                                label: (context) => ` ${context.dataset.label}: ${formatTL(context.raw)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: isDark ? '#cbd5e1' : '#334155', font: { family: 'Inter', weight: '600' } },
+                            grid: { display: false }
+                        },
+                        y: {
+                            ticks: {
+                                color: isDark ? '#94a3b8' : '#64748b',
+                                callback: (v) => new Intl.NumberFormat('tr-TR', { notation: 'compact' }).format(v) + ' ₺'
+                            },
+                            grid: { color: isDark ? 'rgba(51,65,85,0.4)' : 'rgba(226,232,240,0.8)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Expose functions to window for inline HTML handlers ---
+        window.toggleTheme = toggleTheme;
+        window.switchAuthTab = switchAuthTab;
+        window.handleAuthSubmit = handleAuthSubmit;
+        window.loginAsGuest = loginAsGuest;
+        window.logout = logout;
+        window.goHomeOrDashboard = goHomeOrDashboard;
+        window.goToStep = goToStep;
+        window.goToDashboard = goToDashboard;
+        window.goToHistory = goToHistory;
+        window.onActiveMonthChange = onActiveMonthChange;
+        window.saveCurrentMonthToCloud = saveCurrentMonthToCloud;
+        window.loadMonthAndEdit = loadMonthAndEdit;
+        window.deleteSavedMonth = deleteSavedMonth;
+        window.renderHistoryAndComparison = renderHistoryAndComparison;
+        window.updateSalary = updateSalary;
+        window.addExtraIncome = addExtraIncome;
+        window.updateExtraIncome = updateExtraIncome;
+        window.removeExtraIncome = removeExtraIncome;
+        window.toggleSubscription = toggleSubscription;
+        window.updateExpense = updateExpense;
+        window.addCustomExpense = addCustomExpense;
+        window.removeExpense = removeExpense;
+        window.updateSavingsPlanner = updateSavingsPlanner;
+        window.confirmReset = confirmReset;
+        window.closeConfirmModal = closeConfirmModal;
+
+        // --- Initialization ---
+        window.addEventListener('DOMContentLoaded', async () => {
+            initTheme();
+            lucide.createIcons();
+            document.getElementById('active-month-input').value = activeMonth;
+
+            if (isFirebaseReady) {
+                try {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    }
+                } catch (err) {
+                    console.warn("Özel oturum belirteci kullanılamadı:", err);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user && !currentUser) {
+                        currentUser = {
+                            uid: user.uid,
+                            name: user.displayName || (user.isAnonymous ? 'Misafir' : (user.email ? user.email.split('@')[0] : 'Kullanıcı')),
+                            email: user.email || 'misafir@butcem.app',
+                            isGuest: user.isAnonymous
+                        };
+                        onLoginSuccess();
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>
